@@ -1,4 +1,4 @@
-
+// Blood Donor Management System
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,6 +46,8 @@ void registerDonor(void);
 void viewAllDonors(void);
 void searchDonor(void);
 void updateDonor(void);
+void deleteDonor(void);
+void sortDonorsByAge(void);
 int findDonorIndex(int donorID);
 
 // Main function
@@ -60,7 +62,7 @@ int main(void)
     {
         displayMenu();
 
-        choice = readInteger("Enter your choice: ", 1, 5);
+        choice = readInteger("Enter your choice: ", 1, 7);
 
         switch(choice)
         {
@@ -81,6 +83,14 @@ int main(void)
                 break;
 
             case 5:
+                deleteDonor();
+                break;
+
+            case 6:
+                sortDonorsByAge();
+                break;
+
+            case 7:
                 printf("\n========================================\n");
                 printf("       THANK YOU FOR USING OUR SYSTEM\n");
                 printf("              GOODBYE!\n");
@@ -108,7 +118,9 @@ void displayMenu(void)
     printf("2. View All Donors\n");
     printf("3. Search Donor\n");
     printf("4. Update Donor Information\n");
-    printf("5. Exit\n");
+    printf("5. Delete Donor\n");
+    printf("6. Sort Donors by Age (Youngest to Oldest)\n");
+    printf("7. Exit\n");
     printf("=======================================\n");
 }
 
@@ -559,3 +571,127 @@ void updateDonor(void)
     }
 }
 
+
+// Delete donor information
+void deleteDonor(void)
+{
+    int donorID, index, i, choice;
+    struct Donor deletedDonor;
+
+    printf("\n========== DELETE DONOR ==========\n");
+
+    if(donorCount == 0)
+    {
+        printf("\nNo donor records available!\n");
+        return;
+    }
+
+    donorID = readInteger("Enter Donor ID: ", 1, 1000000);
+
+    index = findDonorIndex(donorID);
+
+    if(index == -1)
+    {
+        printf("\nDonor not found!\n");
+        return;
+    }
+
+    printf("\nDonor Information:");
+    displayDonor(&donors[index]);
+
+    choice = readInteger(
+        "\nAre you sure you want to delete this donor? (1=Yes, 0=No): ",
+        0, 1
+    );
+
+    if(choice == 0)
+    {
+        printf("\nDeletion cancelled!\n");
+        return;
+    }
+
+    // Keep a backup in case saving fails
+    deletedDonor = donors[index];
+
+    // Shift remaining donor records to the left
+    for(i = index; i < donorCount - 1; i++)
+    {
+        donors[i] = donors[i + 1];
+    }
+
+    donorCount--;
+
+    // Save updated records to the file
+    if(saveDonors())
+    {
+        printf("\nDonor deleted successfully!\n");
+        printf("Deleted Donor ID: %d\n", deletedDonor.donorID);
+    }
+    else
+    {
+        // Restore the deleted donor if saving fails
+        for(i = donorCount; i > index; i--)
+        {
+            donors[i] = donors[i - 1];
+        }
+
+        donors[index] = deletedDonor;
+        donorCount++;
+
+        printf("\nDeletion failed! Donor information restored.\n");
+    }
+}
+
+
+// Sort donor records by age in ascending order (youngest to oldest)
+void sortDonorsByAge(void)
+{
+    int i, j;
+    struct Donor temp;
+    struct Donor original[MAX_DONORS];
+
+    printf("\n========== SORT DONORS BY AGE ==========\n");
+
+    if(donorCount == 0)
+    {
+        printf("\nNo donor records available to sort!\n");
+        return;
+    }
+
+    if(donorCount == 1)
+    {
+        printf("\nOnly one donor record exists. No sorting needed.\n");
+        viewAllDonors();
+        return;
+    }
+
+    // Keep a backup in case saving the sorted records fails
+    memcpy(original, donors, donorCount * sizeof(struct Donor));
+
+    // Bubble sort: arrange donors from youngest to oldest
+    for(i = 0; i < donorCount - 1; i++)
+    {
+        for(j = 0; j < donorCount - i - 1; j++)
+        {
+            if(donors[j].age > donors[j + 1].age)
+            {
+                temp = donors[j];
+                donors[j] = donors[j + 1];
+                donors[j + 1] = temp;
+            }
+        }
+    }
+
+    if(saveDonors())
+    {
+        printf("\nDonors sorted successfully by age!\n");
+        printf("Order: Youngest to Oldest\n");
+        viewAllDonors();
+    }
+    else
+    {
+        // Restore the original order if saving fails
+        memcpy(donors, original, donorCount * sizeof(struct Donor));
+        printf("\nSorting could not be saved. Original order restored.\n");
+    }
+}
